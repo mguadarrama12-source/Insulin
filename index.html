@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Insulin">
+<meta name="theme-color" content="#1d3fd8">
+<title>Insulin Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Atkinson+Hyperlegible+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, calm, quick to read one-handed at a glance.
+   IDEA: the dial window of an insulin pen — one big number, a clean scale.
+   PICTURE: the active-insulin figure huge over its decay curve for the next hours.
+   COLOUR and TYPE: white / deep ink, pen-blue accent, each insulin its pen colour; Atkinson Hyperlegible.
+   LAYOUT: single column on phone: IOB + curve, log a dose, calculator, history, settings. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0e1a);--card:light-dark(#f3f5fb,#151a2c);--ink:light-dark(#0e1222,#eef1fb);--mut:light-dark(#5a6078,#9aa2bf);--line:light-dark(#dde1ee,#262d46);--acc:light-dark(#1d3fd8,#7d95ff);--accInk:light-dark(#fff,#0b0e1a);--warn:light-dark(#b42318,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1040px;margin:0 auto;padding:calc(clamp(16px,3vw,36px) + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) 24px max(4vw,14px,env(safe-area-inset-left))}
+.top{top:env(safe-area-inset-top)}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0}
+h2{font-size:20px;margin:0 0 12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sync{font-size:13px;color:var(--mut)}
+.num{font-family:"Atkinson Hyperlegible Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.hero{background:var(--card);border-radius:22px;padding:clamp(16px,3vw,28px);display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:20px;align-items:stretch}
+.big{font-size:clamp(56px,11vw,96px);font-weight:700;line-height:1;letter-spacing:-.02em}
+.big small{font-size:.32em;font-weight:500;color:var(--mut);margin-left:6px}
+.lbl{font-size:14px;color:var(--mut)}
+.sub{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+.sub div{font-size:14px;color:var(--mut)}.sub b{display:block;color:var(--ink);font-size:20px}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+.card{border:1px solid var(--line);border-radius:18px;padding:18px}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font:inherit;font-size:15px;cursor:pointer}
+.chip i{width:12px;height:12px;border-radius:50%;flex:none}
+.chip[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:700}
+.btn{font:inherit;font-weight:700;border:0;border-radius:14px;min-height:48px;padding:10px 18px;background:var(--acc);color:var(--accInk);cursor:pointer;width:100%;margin-top:14px}
+.btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--line);width:auto;margin:0}
+.result{display:flex;align-items:baseline;gap:10px;margin-top:14px;flex-wrap:wrap}
+.result .big{font-size:clamp(48px,8vw,68px)}
+.break{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}
+.break td{padding:5px 0;border-bottom:1px solid var(--line)}.break td:last-child{text-align:right;white-space:nowrap}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:grid;grid-template-columns:14px minmax(0,1fr) auto 44px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist .dot{width:12px;height:12px;border-radius:50%}
+.hist .meta{font-size:13px;color:var(--mut)}
+.hist .u{font-weight:700;white-space:nowrap}
+.del{border:0;background:none;color:var(--mut);font-size:22px;min-height:44px;cursor:pointer;border-radius:10px}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.warn{color:var(--warn);font-weight:700}
+.empty{color:var(--mut);padding:14px 0}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:760px){.hero,.grid{grid-template-columns:minmax(0,1fr)}.fig{min-height:190px}}
+.panel{display:none}.panel.on{display:block}
+.panel>h1,.panel h1{margin:4px 0 16px}
+.app{font-weight:700;font-size:17px;color:var(--acc)}
+.pill{background:var(--card);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700}
+.top{position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0;margin:0 0 6px}
+.btn.alt{background:var(--card);color:var(--ink)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:light-dark(rgba(255,255,255,.94),rgba(11,14,26,.94));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-right))}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--mut);font:inherit;font-size:11px;min-height:52px;padding:4px 0;cursor:pointer;border-radius:12px}
+.tabs svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-selected=true]{color:var(--acc);font-weight:700}
+.tabs button:focus-visible{outline:3px solid var(--acc)}
+.panel#p-log,.panel#p-calc,.panel#p-history,.panel#p-prefs{max-width:640px}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="app">Insulin</span><span class="pill num" id="topIob" hidden></span><span class="sync" id="sync">Saved on this iPhone</span></div>
+
+  <section class="panel" id="p-now" role="tabpanel" aria-labelledby="t-now">
+    <h1>Insulin on board</h1>
+    <div class="hero">
+    <div>
+      <div class="lbl">Rapid-acting active now</div>
+      <div class="big num" id="iob">0.0<small>u</small></div>
+      <div class="sub">
+        <div>Basal on board<b class="num" id="bob">0.0 u</b></div>
+        <div>In 1 hour<b class="num" id="iob1">0.0 u</b></div>
+        <div>Clears by<b class="num" id="clear">—</b></div>
+      </div>
+      <div class="note" id="lastDose"></div>
+    </div>
+    <div class="fig" id="fig" aria-label="Active rapid-acting insulin over the next hours"><svg id="chart"></svg></div>
+    </div>
+    <div class="row" style="margin-top:6px"><button class="btn" data-go="log">Log a dose</button><button class="btn alt" data-go="calc">Calculate dose</button></div>
+    <p class="note">This is a personal logging tool, not a medical device. Estimates can be wrong — always confirm doses against your meter, your care team's instructions and how you feel. Low or unsure? Treat the low and contact your care team; in an emergency call 911.</p>
+  </section>
+
+  <section class="panel" id="p-log" role="tabpanel" aria-labelledby="t-log" aria-labelledby="hLog">
+      <h1 id="hLog">Log a dose</h1>
+      <div class="chips" id="chips" role="group" aria-label="Insulin type"></div>
+      <div class="row">
+        <div><label for="lUnits">Units</label><input id="lUnits" type="number" inputmode="decimal" step="0.5" min="0" placeholder="e.g. 4"></div>
+        <div><label for="lTime">Time given</label><input id="lTime" type="datetime-local"></div>
+      </div>
+      <label for="lNote">Note (optional)</label><input id="lNote" type="text" placeholder="Breakfast, correction…" maxlength="80">
+      <button class="btn" id="logBtn">Log dose</button>
+    </section>
+
+  <section class="panel" id="p-calc" role="tabpanel" aria-labelledby="t-calc" aria-labelledby="hCalc">
+      <h1 id="hCalc">Dose calculator</h1>
+      <div class="row">
+        <div><label for="cBg">Blood glucose (<span class="bgu">mg/dL</span>)</label><input id="cBg" type="number" inputmode="decimal" placeholder="e.g. 180"></div>
+        <div><label for="cCarbs">Carbs (g)</label><input id="cCarbs" type="number" inputmode="decimal" placeholder="e.g. 45"></div>
+      </div>
+      <div class="result"><span class="big num" id="cOut">0<small>u</small></span><span class="lbl">suggested rapid-acting dose</span></div>
+      <table class="break"><tbody id="cBreak"></tbody></table>
+      <div class="note" id="cWarn"></div>
+      <button class="btn" id="useCalc">Log this dose</button>
+    </section>
+
+  <section class="panel" id="p-history" role="tabpanel" aria-labelledby="t-history" aria-labelledby="hHist">
+      <div class="top" style="margin:0 0 6px"><h1 id="hHist" style="margin:0">History</h1><button class="btn ghost" id="undoBtn" hidden>Undo delete</button></div>
+      <ul class="hist" id="hist"></ul>
+    </section>
+
+  <section class="panel" id="p-prefs" role="tabpanel" aria-labelledby="t-prefs" aria-labelledby="hSet">
+      <h1 id="hSet">Your settings</h1>
+      <p class="note" style="margin-top:0">Use the ratios your diabetes care team gave you.</p>
+      <div class="row">
+        <div><label for="sIcr">Carb ratio (g per 1u)</label><input id="sIcr" type="number" inputmode="decimal" step="0.5"></div>
+        <div><label for="sIsf">Correction factor (<span class="bgu">mg/dL</span> per 1u)</label><input id="sIsf" type="number" inputmode="decimal"></div>
+        <div><label for="sTgt">Target glucose</label><input id="sTgt" type="number" inputmode="decimal"></div>
+        <div><label for="sDia">Rapid action time (hours)</label><input id="sDia" type="number" inputmode="decimal" step="0.5" min="3" max="8"></div>
+        <div><label for="sUnit">Glucose units</label><select id="sUnit"><option value="mgdl">mg/dL</option><option value="mmol">mmol/L</option></select></div>
+        <div><label for="sRound">Round dose to</label><select id="sRound"><option value="0.5">0.5 unit</option><option value="1">1 unit</option><option value="0.1">0.1 unit</option></select></div>
+      </div>
+      <details style="margin-top:12px"><summary>How active insulin is worked out</summary>
+        <p class="note">Rapid-acting doses use an exponential action curve (the model used by open-source pump loops): Humalog, Novolog, Admelog and Apidra peak around 75 min; Fiasp and Lyumjev around 55 min; all end at your rapid action time. Basal insulins are tracked separately with a flat profile — Lantus/Basaglar 24 h, Levemir 20 h, Toujeo 36 h, Tresiba 42 h — and are not subtracted in the calculator, as is standard. The calculator subtracts rapid-acting insulin on board from the correction part only.</p>
+      </details>
+    </section>
+</div>
+<nav class="tabs" role="tablist" aria-label="Sections"><button role="tab" id="t-now" aria-controls="p-now" data-tab="now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C12 3 6 10 6 14a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg><span>Now</span></button><button role="tab" id="t-log" aria-controls="p-log" data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Log</span></button><button role="tab" id="t-calc" aria-controls="p-calc" data-tab="calc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h6M9 11h1M14 11h1M9 15h1M14 15h1M9 18h6"/></svg><span>Calculator</span></button><button role="tab" id="t-history" aria-controls="p-history" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"/></svg><span>History</span></button><button role="tab" id="t-prefs" aria-controls="p-prefs" data-tab="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg><span>Settings</span></button></nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const INS=[
+ {id:'humalog',name:'Humalog',kind:'rapid',peak:75,col:'#8a1c3c'},
+ {id:'novolog',name:'Novolog',kind:'rapid',peak:75,col:'#e8731a'},
+ {id:'fiasp',name:'Fiasp',kind:'rapid',peak:55,col:'#d2a400'},
+ {id:'lyumjev',name:'Lyumjev',kind:'rapid',peak:55,col:'#3a7ac9'},
+ {id:'admelog',name:'Admelog',kind:'rapid',peak:75,col:'#6d4bb5'},
+ {id:'apidra',name:'Apidra',kind:'rapid',peak:75,col:'#2f9bb0'},
+ {id:'toujeo',name:'Toujeo',kind:'basal',hrs:36,col:'#6b7d4f'},
+ {id:'tresiba',name:'Tresiba',kind:'basal',hrs:42,col:'#55a86a'},
+ {id:'lantus',name:'Lantus',kind:'basal',hrs:24,col:'#7a6a9c'},
+ {id:'levemir',name:'Levemir',kind:'basal',hrs:20,col:'#4a8d96'}];
+const byId=Object.fromEntries(INS.map(i=>[i.id,i]));
+const DEF={icr:10,isf:50,tgt:110,dia:5,unit:'mgdl',round:0.5,last:'humalog'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let doses=[],S={...DEF},sel='humalog',lastDeleted=null,db=null,uid=null;
+
+// ---- storage: local cache + private cloud sync ----
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+doses=ls.get('it_doses',[]);S={...DEF,...ls.get('it_set',{})};sel=S.last||'humalog';
+const col=()=>db.collection('data/users/'+uid);
+function cache(){ls.set('it_doses',doses);ls.set('it_set',S)}
+async function cloud(fn){if(!db||!uid)return;try{await fn()}catch(e){$('sync').textContent=e&&e.code==='quota_exceeded'?'Cloud storage full — delete old doses':'Cloud sync paused — saved on this device'}}
+let setTimer=null,setBusy=Promise.resolve();
+function saveSettings(){cache();clearTimeout(setTimer);setTimer=setTimeout(()=>{setBusy=setBusy.then(()=>cloud(()=>col().doc('settings').set({...S})))},700)}
+
+// ---- insulin math ----
+function iobFrac(m,peak,td){ // exponential model, m minutes since dose
+  if(m<=0)return 1;if(m>=td)return 0;
+  const tau=peak*(1-peak/td)/(1-2*peak/td),a=2*tau/td,Sx=1/(1-a+(1+a)*Math.exp(-td/tau));
+  return 1-Sx*(1-a)*((m*m/(tau*td*(1-a))-m/tau-1)*Math.exp(-m/tau)+1)}
+function remaining(d,t){const ins=byId[d.type];if(!ins)return 0;const m=(t-d.t)/60000;if(m<0)return 0;
+  if(ins.kind==='rapid')return d.u*iobFrac(m,ins.peak,S.dia*60);
+  const td=ins.hrs*60;return m>=td?0:d.u*(1-m/td)}
+const total=(kind,t)=>doses.reduce((s,d)=>byId[d.type]&&byId[d.type].kind===kind?s+remaining(d,t):s,0);
+const f1=x=>(Math.round(x*10)/10).toFixed(1);
+const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+
+// ---- render ----
+function renderChips(){$('chips').innerHTML=INS.map(i=>`<button class="chip" data-id="${i.id}" aria-pressed="${i.id===sel}"><i style="background:${i.col}"></i>${i.name}</button>`).join('')}
+function renderTop(){
+  const now=Date.now(),r=total('rapid',now),b=total('basal',now);
+  $('iob').innerHTML=f1(r)+'<small>u</small>';$('topIob').textContent=f1(r)+' u active';$('bob').textContent=f1(b)+' u';$('iob1').textContent=f1(total('rapid',now+3600e3))+' u';
+  let end=0;doses.forEach(d=>{const i=byId[d.type];if(i&&i.kind==='rapid'&&remaining(d,now)>0.05)end=Math.max(end,d.t+S.dia*3600e3)});
+  $('clear').textContent=end?tm(end):'—';
+  const last=[...doses].sort((a,b)=>b.t-a.t)[0];
+  $('lastDose').textContent=last?`Last dose: ${last.u} u ${byId[last.type]?byId[last.type].name:last.type} at ${tm(last.t)}`+(Date.now()-last.t>864e5?' ('+new Date(last.t).toLocaleDateString()+')':''):'No doses logged yet — log one below.';
+  draw();renderCalc()}
+const fig=$('fig'),svg=$('chart');
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const now=Date.now(),span=Math.max(3,S.dia)*3600e3,t0=now-1800e3,t1=now+span,N=90;
+  const pts=[];for(let k=0;k<=N;k++){const t=t0+(t1-t0)*k/N;pts.push([t,total('rapid',t)])}
+  const mx=Math.max(1,...pts.map(p=>p[1]))*1.15,L=34,R=10,T=12,B=26;
+  const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(1-v/mx)*(H-T-B);
+  const line=pts.map((p,k)=>(k?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+  const area=line+`L${X(t1)} ${Y(0)}L${X(t0)} ${Y(0)}Z`;
+  let g='';const step=mx>8?4:mx>4?2:1;
+  for(let v=0;v<=mx;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}u</text>`;
+  const hs=W<520?2:1;for(let h=0;h<=span/3600e3;h+=hs){const x=X(now+h*3600e3);g+=`<text x="${x}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mut)">${h?'+'+h+'h':'now'}</text>`}
+  doses.forEach(d=>{const i=byId[d.type];if(i&&i.kind==='rapid'&&d.t>=t0&&d.t<=now)g+=`<circle cx="${X(d.t)}" cy="${Y(0)}" r="5" fill="${i.col}"/>`});
+  svg.innerHTML=`<defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".35"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs>${g}<path d="${area}" fill="url(#gf)"/><path d="${line}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/><line x1="${X(now)}" x2="${X(now)}" y1="${T}" y2="${Y(0)}" stroke="var(--ink)" stroke-dasharray="3 4" opacity=".5"/>`}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+
+function renderCalc(){
+  const bg=parseFloat($('cBg').value),carbs=parseFloat($('cCarbs').value)||0,iob=total('rapid',Date.now());
+  const carb=S.icr>0?carbs/S.icr:0;let corr=0,adj=0,used=0;
+  if(!isNaN(bg)&&S.isf>0){corr=(bg-S.tgt)/S.isf;if(corr>0){used=Math.min(iob,corr);adj=corr-used}else adj=corr}
+  const raw=Math.max(0,carb+adj),r=+S.round||0.5,dose=Math.round(raw/r)*r;
+  $('cOut').innerHTML=(r<1?dose.toFixed(r<0.5?1:1):dose.toFixed(0))+'<small>u</small>';$('cOut').dataset.v=dose;
+  const u=S.unit==='mmol'?'mmol/L':'mg/dL';
+  $('cBreak').innerHTML=[['Carb dose ('+carbs+' g ÷ '+S.icr+')',f1(carb)+' u'],['Correction'+(isNaN(bg)?' (enter glucose)':' ('+bg+' − '+S.tgt+') ÷ '+S.isf),(corr>=0?'+':'')+f1(corr)+' u'],['Active insulin subtracted','−'+f1(used)+' u'],['Total before rounding',f1(raw)+' u']].map(([a,b])=>`<tr><td>${esc(a)}</td><td class="num">${b}</td></tr>`).join('');
+  const lo=S.unit==='mmol'?3.9:70;
+  $('cWarn').innerHTML=!isNaN(bg)&&bg<lo?`<span class="warn">Glucose is below ${lo} ${u}. Treat the low first — do not take rapid-acting insulin now.</span>`:iob>0.05?`You have ${f1(iob)} u rapid-acting still active.`:''}
+function renderHist(){
+  const list=[...doses].sort((a,b)=>b.t-a.t).slice(0,60);
+  if(!list.length){$('hist').innerHTML='<li class="empty" style="display:block">Logged doses will appear here.</li>';return}
+  let day='';$('hist').innerHTML=list.map(d=>{const i=byId[d.type]||{name:d.type,col:'#888'},rem=remaining(d,Date.now()),dd=new Date(d.t).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+    const hd=dd!==day?(day=dd,`<li style="display:block;border:0;padding:14px 0 2px" class="lbl">${esc(dd)}</li>`):'';
+    return hd+`<li><span class="dot" style="background:${i.col}"></span><div><div><b>${esc(i.name)}</b> · ${tm(d.t)}</div><div class="meta">${rem>0.05?f1(rem)+' u still active':'Done'}${d.note?' · '+esc(d.note):''}</div></div><span class="u num">${esc(d.u)} u</span><button class="del" data-id="${esc(d.id)}" aria-label="Delete dose">×</button></li>`}).join('')}
+function renderSettings(){$('sIcr').value=S.icr;$('sIsf').value=S.isf;$('sTgt').value=S.tgt;$('sDia').value=S.dia;$('sUnit').value=S.unit;$('sRound').value=String(S.round);
+  document.querySelectorAll('.bgu').forEach(e=>e.textContent=S.unit==='mmol'?'mmol/L':'mg/dL');$('cBg').placeholder=S.unit==='mmol'?'e.g. 10':'e.g. 180'}
+function all(){renderChips();renderTop();renderHist()}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
+function nowLocal(){const d=new Date();d.setSeconds(0,0);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)}
+
+// ---- actions ----
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;sel=b.dataset.id;S.last=sel;saveSettings();renderChips()});
+let timeEdited=false;$('lTime').value=nowLocal();$('lTime').addEventListener('input',()=>timeEdited=true);
+$('logBtn').addEventListener('click',async()=>{
+  const u=parseFloat($('lUnits').value);if(!(u>0)||u>200){toast('Enter the units given');$('lUnits').focus();return}
+  const t=timeEdited&&$('lTime').value?new Date($('lTime').value).getTime():Date.now();
+  if(t>Date.now()+6e4){toast('Time is in the future');return}
+  const d={id:'d'+t.toString(36)+Math.random().toString(36).slice(2,6),type:sel,u,t,note:$('lNote').value.trim().slice(0,80)};
+  doses.push(d);cache();all();$('lUnits').value='';$('lNote').value='';timeEdited=false;$('lTime').value=nowLocal();
+  toast(`Logged ${u} u ${byId[sel].name}`);await cloud(()=>col().doc(d.id).set(d))});
+$('hist').addEventListener('click',async e=>{const b=e.target.closest('.del');if(!b)return;const d=doses.find(x=>x.id===b.dataset.id);if(!d)return;
+  doses=doses.filter(x=>x!==d);lastDeleted=d;$('undoBtn').hidden=false;cache();all();toast('Dose deleted');await cloud(()=>col().doc(d.id).delete())});
+$('undoBtn').addEventListener('click',async()=>{if(!lastDeleted)return;const d=lastDeleted;lastDeleted=null;$('undoBtn').hidden=true;doses.push(d);cache();all();await cloud(()=>col().doc(d.id).set(d))});
+['cBg','cCarbs'].forEach(id=>$(id).addEventListener('input',renderCalc));
+$('useCalc').addEventListener('click',()=>{const v=+$('cOut').dataset.v||0;if(!v){toast('Calculated dose is 0 u');return}
+  if(byId[sel].kind!=='rapid'){sel=INS.find(i=>i.id===S.last&&i.kind==='rapid')?S.last:'humalog';renderChips()}
+  $('lUnits').value=v;const c=$('cCarbs').value;if(c&&!$('lNote').value)$('lNote').value=c+' g carbs';show('log');$('lUnits').focus()});
+[['sIcr','icr'],['sIsf','isf'],['sTgt','tgt'],['sDia','dia']].forEach(([id,k])=>$(id).addEventListener('input',()=>{const v=parseFloat($(id).value);if(v>0){if(k==='dia'&&(v<3||v>8))return;S[k]=v;saveSettings();renderTop();renderHist()}}));
+$('sRound').addEventListener('change',()=>{S.round=parseFloat($('sRound').value);saveSettings();renderCalc()});
+$('sUnit').addEventListener('change',()=>{const to=$('sUnit').value;if(to===S.unit)return;const k=to==='mmol'?1/18:18,r=x=>to==='mmol'?Math.round(x*k*10)/10:Math.round(x*k);
+  S.isf=r(S.isf);S.tgt=r(S.tgt);S.unit=to;$('cBg').value='';saveSettings();renderSettings();renderCalc()});
+
+
+const TABS=['now','log','calc','history','prefs'];
+function show(k,focus){if(!TABS.includes(k))k='now';
+  TABS.forEach(t=>{const on=t===k;$('p-'+t).classList.toggle('on',on);const b=$('t-'+t);b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+  $('topIob').hidden=k==='now';if(k==='now')draw();if(k==='history')renderHist();
+  try{if(location.hash.slice(1)!==k)history.replaceState(null,'','#'+k)}catch(e){}
+  window.scrollTo(0,0);if(focus)$('t-'+k).focus()}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)show(b.dataset.tab)});
+document.querySelector('.tabs').addEventListener('keydown',e=>{const i=TABS.indexOf(document.activeElement.dataset.tab);if(i<0)return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show(TABS[(i+(e.key==='ArrowRight'?1:4))%5],true)}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+renderSettings();all();setInterval(renderTop,60e3);
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+setInterval(renderHist,5*60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderTop();renderHist()}});
+
+// ---- cloud connect ----
+(async()=>{try{
+  if(!window.claude||!claude.use)return;
+  const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);if(!d||!u)return;
+  uid=await u.id();if(!uid)return;db=d;$('sync').textContent='Syncing…';
+  const tmo=setTimeout(()=>$('sync').textContent='Cloud not reachable yet — saved on this device',10e3);
+  let first=true;
+  col().onSnapshot(async snap=>{
+    const rows=snap.docs.filter(x=>x.exists).map(x=>({id:x.id,...x.data()}));
+    const cloudDoses=rows.filter(r=>r.id!=='settings'&&typeof r.t==='number'&&typeof r.u==='number'&&byId[r.type]);
+    const st=rows.find(r=>r.id==='settings');
+    if(snap.metadata.fromCache)return;
+    clearTimeout(tmo);$('sync').textContent='Synced to your account';
+    if(first){first=false;
+      const have=new Set(cloudDoses.map(x=>x.id)),local=doses.filter(x=>!have.has(x.id));
+      if(st)S={...DEF,...st};else saveSettings();
+      doses=cloudDoses.concat(local);
+      const old=Date.now()-90*864e5;for(const x of doses.filter(x=>x.t<old))await cloud(()=>col().doc(x.id).delete());
+      doses=doses.filter(x=>x.t>=old);
+      for(const x of local)await cloud(()=>col().doc(x.id).set(x));
+    }else{doses=cloudDoses;if(st)S={...DEF,...st}}
+    sel=S.last&&byId[S.last]?S.last:sel;cache();renderSettings();all()},
+  ()=>{clearTimeout(tmo);$('sync').textContent='Cloud sync off — saved on this device'})
+}catch(e){$('sync').textContent='Saved on this device'}})();
+}
+</script>
+</body>
+</html>
