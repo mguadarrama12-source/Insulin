@@ -79,7 +79,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 .pill{background:var(--card);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700}
 .top{position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0;margin:0 0 6px}
 .btn.alt{background:var(--card);color:var(--ink)}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:light-dark(rgba(255,255,255,.94),rgba(11,14,26,.94));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-right))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:light-dark(rgba(255,255,255,.94),rgba(11,14,26,.94));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-right))}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--mut);font:inherit;font-size:11px;min-height:52px;padding:4px 0;cursor:pointer;border-radius:12px}
 .tabs svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-selected=true]{color:var(--acc);font-weight:700}
@@ -87,6 +87,26 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 .panel#p-log,.panel#p-calc,.panel#p-history,.panel#p-prefs{max-width:640px}
 body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+
+:root{--fast:light-dark(#0f8a7a,#4fd1bd)}
+.fastwrap{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;align-items:center}
+.ring{position:relative;aspect-ratio:1;max-width:300px;width:100%;margin:0 auto}
+.ring svg{width:100%;height:100%;display:block}
+#ringArc{transition:stroke-dashoffset .6s}
+.ringtxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px}
+.clock{font-size:clamp(34px,9vw,46px);font-weight:700;line-height:1.1;margin:4px 0}
+.endat{min-height:46px;display:flex;align-items:center;font-size:18px;font-weight:700}
+.stages{margin-top:14px;display:grid;gap:6px}
+.stg{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
+.stg i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line)}
+.stg.done i{background:var(--fast);border-color:var(--fast)}.stg.cur{color:var(--ink);font-weight:700}.stg.cur i{border-color:var(--fast)}
+.fstats{display:flex;gap:22px;flex-wrap:wrap;font-size:14px;color:var(--mut)}.fstats b{display:block;font-size:20px;color:var(--ink)}
+.fastchip{margin-top:12px;border:0;background:color-mix(in srgb,var(--fast) 16%,transparent);color:var(--ink);font:inherit;font-weight:700;border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer}
+.goalchip[aria-pressed=true]{border-color:var(--fast);box-shadow:inset 0 0 0 1px var(--fast)}
+#fBtn.stop{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--fast)}
+@media(max-width:760px){.fastwrap{grid-template-columns:minmax(0,1fr)}.ring{max-width:260px}}
+@media(prefers-reduced-motion:reduce){#ringArc{transition:none}}
+.tabs button span{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -105,6 +125,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
         <div>Clears by<b class="num" id="clear">—</b></div>
       </div>
       <div class="note" id="lastDose"></div>
+      <button class="fastchip" id="nowFast" data-go="fast" hidden></button>
     </div>
     <div class="fig" id="fig" aria-label="Active rapid-acting insulin over the next hours"><svg id="chart"></svg></div>
     </div>
@@ -135,6 +156,31 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
       <button class="btn" id="useCalc">Log this dose</button>
     </section>
 
+  <section class="panel" id="p-fast" role="tabpanel" aria-labelledby="hFast">
+    <h1 id="hFast">Fasting</h1>
+    <div class="fastwrap">
+      <div class="ring" id="ringBox">
+        <svg viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="104" fill="none" stroke="var(--line)" stroke-width="16"/><circle id="ringArc" cx="120" cy="120" r="104" fill="none" stroke="var(--fast)" stroke-width="16" stroke-linecap="round" transform="rotate(-90 120 120)" stroke-dasharray="653.5" stroke-dashoffset="653.5"/><g id="ringTicks"></g></svg>
+        <div class="ringtxt"><div class="lbl" id="fLbl">Not fasting</div><div class="clock num" id="fClock">0:00:00</div><div class="lbl" id="fSub">Pick a goal and start</div></div>
+      </div>
+      <div>
+        <div class="lbl">Goal</div>
+        <div class="chips" id="goals" role="group" aria-label="Fasting goal"></div>
+        <div class="row">
+          <div><label for="fStart">Started</label><input id="fStart" type="datetime-local"></div>
+          <div><label>Ends at</label><div class="endat num" id="fEnd">—</div></div>
+        </div>
+        <button class="btn" id="fBtn">Start fast</button>
+        <div class="stages" id="stages"></div>
+      </div>
+    </div>
+    <p class="note" id="fIns"></p>
+    <h2 style="margin-top:22px">Recent fasts</h2>
+    <div class="fstats" id="fStats"></div>
+    <ul class="hist" id="fHist"></ul>
+    <p class="note">Fasting while using insulin can cause lows. Keep taking your basal insulin unless your care team says otherwise, keep fast-acting sugar with you, and check your glucose more often. Stop the fast if you go low or feel unwell.</p>
+  </section>
+
   <section class="panel" id="p-history" role="tabpanel" aria-labelledby="t-history" aria-labelledby="hHist">
       <div class="top" style="margin:0 0 6px"><h1 id="hHist" style="margin:0">History</h1><button class="btn ghost" id="undoBtn" hidden>Undo delete</button></div>
       <ul class="hist" id="hist"></ul>
@@ -158,10 +204,10 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
       <details style="margin-top:12px"><summary>How active insulin is worked out</summary>
         <p class="note">Rapid-acting doses use an exponential action curve (the model used by open-source pump loops): Humalog, Novolog, Admelog and Apidra peak around 75 min; Fiasp and Lyumjev around 55 min; all end at your rapid action time (yours: 4 hours). Basal insulins are tracked separately with a flat profile — Lantus/Basaglar 24 h, Levemir 20 h, Toujeo 36 h, Tresiba 42 h — and are not subtracted in the calculator, as is standard. The calculator subtracts rapid-acting insulin on board from the correction part only.</p>
       </details>
-      <p class="note">App version 4 · updated Dec 6, 2026</p>
+      <p class="note">App version 5 · updated Dec 6, 2026</p>
     </section>
 </div>
-<nav class="tabs" role="tablist" aria-label="Sections"><button role="tab" id="t-now" aria-controls="p-now" data-tab="now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C12 3 6 10 6 14a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg><span>Now</span></button><button role="tab" id="t-log" aria-controls="p-log" data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Log</span></button><button role="tab" id="t-calc" aria-controls="p-calc" data-tab="calc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h6M9 11h1M14 11h1M9 15h1M14 15h1M9 18h6"/></svg><span>Calculator</span></button><button role="tab" id="t-history" aria-controls="p-history" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"/></svg><span>History</span></button><button role="tab" id="t-prefs" aria-controls="p-prefs" data-tab="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg><span>Settings</span></button></nav>
+<nav class="tabs" role="tablist" aria-label="Sections"><button role="tab" id="t-now" aria-controls="p-now" data-tab="now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C12 3 6 10 6 14a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg><span>Now</span></button><button role="tab" id="t-log" aria-controls="p-log" data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Log</span></button><button role="tab" id="t-calc" aria-controls="p-calc" data-tab="calc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h6M9 11h1M14 11h1M9 15h1M14 15h1M9 18h6"/></svg><span>Calc</span></button><button role="tab" id="t-fast" aria-controls="p-fast" data-tab="fast"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5l3 2M9 2h6M12 4a9 9 0 1 0 0.01 0z"/></svg><span>Fast</span></button><button role="tab" id="t-history" aria-controls="p-history" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"/></svg><span>History</span></button><button role="tab" id="t-prefs" aria-controls="p-prefs" data-tab="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg><span>Settings</span></button></nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -298,15 +344,65 @@ $('addSlot').addEventListener('click',()=>{if(S.sched.length>=8)return;const c=c
   S.sched=sorted().concat({at:String(h).padStart(2,'0')+':00',tgt:c.tgt,isf:c.isf,icr:c.icr});S.sched=sorted();saveSettings();renderSched(true);renderCalc()});
 
 
-const TABS=['now','log','calc','history','prefs'];
+// ---- fasting ----
+const GOALS=[13,14,16,18,20,24,36];
+const STAGES=[[0,'Digesting'],[4,'Blood sugar settling'],[12,'Extended fast'],[18,'Long fast'],[24,'Over a day']];
+let F=ls.get('it_fast',{active:null,goal:16,log:[],upd:0});if(!Array.isArray(F.log))F.log=[];
+let fBusy=Promise.resolve();
+function saveFast(){F.upd=Date.now();F.log=F.log.slice(-60);ls.set('it_fast',F);const snap=JSON.parse(JSON.stringify(F));fBusy=fBusy.then(()=>cloud(()=>col().doc('fasting').set(snap)))}
+const hms=ms=>{ms=Math.max(0,ms);const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4),x=Math.floor(ms%6e4/1e3);return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
+const hm=ms=>{const h=Math.floor(ms/36e5),m=Math.round(ms%36e5/6e4);return h+'h '+m+'m'};
+const dayTime=t=>{const d=new Date(t),td=new Date();return (d.toDateString()===td.toDateString()?'':d.toLocaleDateString([],{weekday:'short'})+' ')+tm(t)};
+function toLocalInput(t){const d=new Date(t);d.setSeconds(0,0);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)}
+function renderGoals(){$('goals').innerHTML=GOALS.map(g=>`<button class="chip goalchip num" data-g="${g}" aria-pressed="${g===F.goal}">${g}h</button>`).join('')}
+function renderTicks(){const g=(F.active?F.active.goal:F.goal)||16;$('ringTicks').innerHTML=STAGES.filter(x=>x[0]>0&&x[0]<g).map(([h])=>{const a=(h/g)*2*Math.PI-Math.PI/2;return `<circle cx="${120+104*Math.cos(a)}" cy="${120+104*Math.sin(a)}" r="4" fill="var(--bg)"/>`}).join('')}
+let fastEdited=false;
+function renderFast(){
+  const a=F.active,now=Date.now();
+  if(a){const el=now-a.start,goal=a.goal*36e5,pct=Math.min(1,el/goal);
+    $('ringArc').style.strokeDashoffset=653.5*(1-pct);
+    $('fLbl').textContent=el>=goal?'Goal reached':'Fasting';
+    $('fClock').textContent=hms(el);
+    $('fSub').textContent=el>=goal?'+'+hms(el-goal)+' past goal':hms(goal-el)+' to go';
+    $('fEnd').textContent=dayTime(a.start+goal);
+    if(!fastEdited&&document.activeElement!==$('fStart'))$('fStart').value=toLocalInput(a.start);
+    $('fBtn').textContent='End fast';$('fBtn').classList.add('stop');
+    const nf=$('nowFast');nf.hidden=false;nf.textContent='Fasting '+hm(el)+' of '+a.goal+'h';
+  }else{
+    $('ringArc').style.strokeDashoffset=653.5;$('fLbl').textContent='Not fasting';$('fClock').textContent='0:00:00';
+    $('fSub').textContent=F.goal+' hour goal';$('fEnd').textContent=dayTime(now+F.goal*36e5);
+    if(!fastEdited&&document.activeElement!==$('fStart'))$('fStart').value=toLocalInput(now);
+    $('fBtn').textContent='Start fast';$('fBtn').classList.remove('stop');$('nowFast').hidden=true}
+  const eh=a?(now-a.start)/36e5:-1;let ci=-1;STAGES.forEach((x,i)=>{if(eh>=x[0])ci=i});
+  $('stages').innerHTML=STAGES.map(([h,n],i)=>`<div class="stg${i<ci?' done':''}${i===ci?' cur':''}"><i></i><span>${n}</span><span class="num">${h}h+</span></div>`).join('');
+  const iob=total('rapid',now);$('fIns').textContent=a&&iob>0.05?`You have ${f1(iob)} u rapid-acting insulin still active — watch for lows.`:''}
+function renderFastHist(){
+  const L=[...F.log].sort((x,y)=>y.end-x.end);
+  if(!L.length){$('fHist').innerHTML='<li class="empty" style="display:block">Finished fasts will appear here.</li>';$('fStats').innerHTML='';return}
+  const wk=L.filter(x=>x.end>Date.now()-7*864e5),avg=wk.length?wk.reduce((s,x)=>s+(x.end-x.start),0)/wk.length:0,met=wk.filter(x=>x.end-x.start>=x.goal*36e5).length;
+  $('fStats').innerHTML=`<div>Last 7 days<b class="num">${wk.length} fast${wk.length===1?"":"s"}</b></div><div>Average<b class="num">${wk.length?hm(avg):'—'}</b></div><div>Goals met<b class="num">${met} of ${wk.length}</b></div>`;
+  $('fHist').innerHTML=L.slice(0,20).map(x=>{const d=x.end-x.start,ok=d>=x.goal*36e5;return `<li><span class="dot" style="background:${ok?'var(--fast)':'var(--line)'}"></span><div><div><b class="num">${hm(d)}</b> · goal ${esc(x.goal)}h</div><div class="meta">${esc(dayTime(x.start))} → ${esc(dayTime(x.end))}</div></div><span class="u">${ok?'Goal met':''}</span><button class="del" data-fid="${esc(x.id)}" aria-label="Delete fast">×</button></li>`}).join('')}
+$('goals').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const g=+b.dataset.g;F.goal=g;if(F.active)F.active.goal=g;saveFast();renderGoals();renderTicks();renderFast()});
+$('fStart').addEventListener('input',()=>{fastEdited=true});
+$('fStart').addEventListener('change',()=>{const t=new Date($('fStart').value).getTime();if(isNaN(t))return;if(t>Date.now()){toast('Start time is in the future');return}
+  if(F.active){F.active.start=t;fastEdited=false;saveFast()}renderFast()});
+$('fBtn').addEventListener('click',()=>{
+  if(F.active){const a=F.active;F.log.push({id:'f'+a.start.toString(36),start:a.start,end:Date.now(),goal:a.goal});F.active=null;fastEdited=false;saveFast();toast('Fast ended: '+hm(Date.now()-a.start));renderFastHist()}
+  else{let t=Date.now();if(fastEdited){const v=new Date($('fStart').value).getTime();if(!isNaN(v)&&v<=t)t=v}F.active={start:t,goal:F.goal};fastEdited=false;saveFast();toast('Fast started')}
+  renderTicks();renderFast()});
+$('fHist').addEventListener('click',e=>{const b=e.target.closest('[data-fid]');if(!b)return;F.log=F.log.filter(x=>x.id!==b.dataset.fid);saveFast();renderFastHist()});
+renderGoals();renderTicks();renderFast();renderFastHist();
+setInterval(()=>{if($('p-fast').classList.contains('on')||!$('nowFast').hidden)renderFast()},1000);
+
+const TABS=['now','log','calc','fast','history','prefs'];
 function show(k,focus){if(!TABS.includes(k))k='now';
   TABS.forEach(t=>{const on=t===k;$('p-'+t).classList.toggle('on',on);const b=$('t-'+t);b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
-  $('topIob').hidden=k==='now';if(k==='now')draw();if(k==='history')renderHist();if(k==='prefs')renderSched();
+  $('topIob').hidden=k==='now';if(k==='now')draw();if(k==='history')renderHist();if(k==='prefs')renderSched();if(k==='fast'){renderFast();renderFastHist()}
   try{if(location.hash.slice(1)!==k)history.replaceState(null,'','#'+k)}catch(e){}
   window.scrollTo(0,0);if(focus)$('t-'+k).focus()}
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)show(b.dataset.tab)});
 document.querySelector('.tabs').addEventListener('keydown',e=>{const i=TABS.indexOf(document.activeElement.dataset.tab);if(i<0)return;
-  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show(TABS[(i+(e.key==='ArrowRight'?1:4))%5],true)}});
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show(TABS[(i+(e.key==='ArrowRight'?1:TABS.length-1))%TABS.length],true)}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 show(location.hash.slice(1));
@@ -326,18 +422,19 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderTop
   col().onSnapshot(async snap=>{
     const rows=snap.docs.filter(x=>x.exists).map(x=>({id:x.id,...x.data()}));
     const cloudDoses=rows.filter(r=>r.id!=='settings'&&typeof r.t==='number'&&typeof r.u==='number'&&byId[r.type]);
-    const st=rows.find(r=>r.id==='settings');
+    const st=rows.find(r=>r.id==='settings'),fd=rows.find(r=>r.id==='fasting');
     if(snap.metadata.fromCache)return;
     clearTimeout(tmo);$('sync').textContent='Synced to your account';
     if(first){first=false;
       const have=new Set(cloudDoses.map(x=>x.id)),local=doses.filter(x=>!have.has(x.id));
       if(st)S={...DEF,...st};if(!st||migrate())saveSettings();
+      if(fd&&(fd.upd||0)>=(F.upd||0)){F={...fd,log:Array.isArray(fd.log)?fd.log:[]};ls.set('it_fast',F)}else if(F.upd)saveFast();
       doses=cloudDoses.concat(local);
       const old=Date.now()-90*864e5;for(const x of doses.filter(x=>x.t<old))await cloud(()=>col().doc(x.id).delete());
       doses=doses.filter(x=>x.t>=old);
       for(const x of local)await cloud(()=>col().doc(x.id).set(x));
-    }else{doses=cloudDoses;if(st){S={...DEF,...st};if(migrate())saveSettings()}}
-    sel=S.last&&byId[S.last]?S.last:sel;cache();renderSettings();all()},
+    }else{doses=cloudDoses;if(st){S={...DEF,...st};if(migrate())saveSettings()}if(fd&&(fd.upd||0)>(F.upd||0)){F={...fd,log:Array.isArray(fd.log)?fd.log:[]};ls.set('it_fast',F)}}
+    sel=S.last&&byId[S.last]?S.last:sel;cache();renderSettings();all();renderGoals();renderTicks();renderFast();renderFastHist()},
   ()=>{clearTimeout(tmo);$('sync').textContent='Cloud sync off — saved on this device'})
 }catch(e){$('sync').textContent='Saved on this device'}})();
 }
