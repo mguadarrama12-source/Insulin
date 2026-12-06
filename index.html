@@ -137,7 +137,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 
   <section class="panel" id="p-prefs" role="tabpanel" aria-labelledby="t-prefs" aria-labelledby="hSet">
       <h1 id="hSet">Your settings</h1>
-      <p class="note" style="margin-top:0">Use the ratios your diabetes care team gave you.</p>
+      <p class="note" style="margin-top:0">From your therapy settings. Change them only if your care team updates them.</p>
       <div class="row">
         <div><label for="sIcr">Carb ratio (g per 1u)</label><input id="sIcr" type="number" inputmode="decimal" step="0.5"></div>
         <div><label for="sIsf">Correction factor (<span class="bgu">mg/dL</span> per 1u)</label><input id="sIsf" type="number" inputmode="decimal"></div>
@@ -150,6 +150,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
       <details style="margin-top:12px"><summary>How active insulin is worked out</summary>
         <p class="note">Rapid-acting doses use an exponential action curve (the model used by open-source pump loops): Humalog, Novolog, Admelog and Apidra peak around 75 min; Fiasp and Lyumjev around 55 min; all end at your rapid action time (yours: 4 hours). Basal insulins are tracked separately with a flat profile — Lantus/Basaglar 24 h, Levemir 20 h, Toujeo 36 h, Tresiba 42 h — and are not subtracted in the calculator, as is standard. The calculator subtracts rapid-acting insulin on board from the correction part only.</p>
       </details>
+      <p class="note">App version 3 · updated Dec 6, 2026</p>
     </section>
 </div>
 <nav class="tabs" role="tablist" aria-label="Sections"><button role="tab" id="t-now" aria-controls="p-now" data-tab="now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C12 3 6 10 6 14a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg><span>Now</span></button><button role="tab" id="t-log" aria-controls="p-log" data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Log</span></button><button role="tab" id="t-calc" aria-controls="p-calc" data-tab="calc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h6M9 11h1M14 11h1M9 15h1M14 15h1M9 18h6"/></svg><span>Calculator</span></button><button role="tab" id="t-history" aria-controls="p-history" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"/></svg><span>History</span></button><button role="tab" id="t-prefs" aria-controls="p-prefs" data-tab="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg><span>Settings</span></button></nav>
@@ -283,7 +284,7 @@ window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 show(location.hash.slice(1));
 if(migratedLocal)saveSettings();
 renderSettings();all();setInterval(renderTop,60e3);
-try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}catch(e){}
 setInterval(renderHist,5*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderTop();renderHist()}});
 
