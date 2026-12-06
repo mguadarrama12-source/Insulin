@@ -144,10 +144,11 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
         <div><label for="sTgt">Target glucose</label><input id="sTgt" type="number" inputmode="decimal"></div>
         <div><label for="sDia">Rapid action time (hours)</label><input id="sDia" type="number" inputmode="decimal" step="0.5" min="3" max="8"></div>
         <div><label for="sUnit">Glucose units</label><select id="sUnit"><option value="mgdl">mg/dL</option><option value="mmol">mmol/L</option></select></div>
+        <div><label for="sMax">Maximum calculated dose (u)</label><input id="sMax" type="number" inputmode="decimal" min="1" max="200"></div>
         <div><label for="sRound">Round dose to</label><select id="sRound"><option value="0.5">0.5 unit</option><option value="1">1 unit</option><option value="0.1">0.1 unit</option></select></div>
       </div>
       <details style="margin-top:12px"><summary>How active insulin is worked out</summary>
-        <p class="note">Rapid-acting doses use an exponential action curve (the model used by open-source pump loops): Humalog, Novolog, Admelog and Apidra peak around 75 min; Fiasp and Lyumjev around 55 min; all end at your rapid action time. Basal insulins are tracked separately with a flat profile — Lantus/Basaglar 24 h, Levemir 20 h, Toujeo 36 h, Tresiba 42 h — and are not subtracted in the calculator, as is standard. The calculator subtracts rapid-acting insulin on board from the correction part only.</p>
+        <p class="note">Rapid-acting doses use an exponential action curve (the model used by open-source pump loops): Humalog, Novolog, Admelog and Apidra peak around 75 min; Fiasp and Lyumjev around 55 min; all end at your rapid action time (yours: 4 hours). Basal insulins are tracked separately with a flat profile — Lantus/Basaglar 24 h, Levemir 20 h, Toujeo 36 h, Tresiba 42 h — and are not subtracted in the calculator, as is standard. The calculator subtracts rapid-acting insulin on board from the correction part only.</p>
       </details>
     </section>
 </div>
@@ -168,7 +169,8 @@ const INS=[
  {id:'lantus',name:'Lantus',kind:'basal',hrs:24,col:'#7a6a9c'},
  {id:'levemir',name:'Levemir',kind:'basal',hrs:20,col:'#4a8d96'}];
 const byId=Object.fromEntries(INS.map(i=>[i.id,i]));
-const DEF={icr:10,isf:50,tgt:110,dia:5,unit:'mgdl',round:0.5,last:'humalog'};
+const DEF={icr:8,isf:17,tgt:110,dia:4,maxDose:60,unit:'mgdl',round:0.5,last:'humalog'};
+const THERAPY={icr:8,isf:17,tgt:110,dia:4,maxDose:60,unit:'mgdl',v:2};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let doses=[],S={...DEF},sel='humalog',lastDeleted=null,db=null,uid=null;
@@ -176,6 +178,8 @@ let doses=[],S={...DEF},sel='humalog',lastDeleted=null,db=null,uid=null;
 // ---- storage: local cache + private cloud sync ----
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 doses=ls.get('it_doses',[]);S={...DEF,...ls.get('it_set',{})};sel=S.last||'humalog';
+function migrate(){if((S.v||0)<2){Object.assign(S,THERAPY);return true}return false}
+const migratedLocal=migrate();
 const col=()=>db.collection('data/users/'+uid);
 function cache(){ls.set('it_doses',doses);ls.set('it_set',S)}
 async function cloud(fn){if(!db||!uid)return;try{await fn()}catch(e){$('sync').textContent=e&&e.code==='quota_exceeded'?'Cloud storage full — delete old doses':'Cloud sync paused — saved on this device'}}
@@ -224,19 +228,19 @@ function renderCalc(){
   const bg=parseFloat($('cBg').value),carbs=parseFloat($('cCarbs').value)||0,iob=total('rapid',Date.now());
   const carb=S.icr>0?carbs/S.icr:0;let corr=0,adj=0,used=0;
   if(!isNaN(bg)&&S.isf>0){corr=(bg-S.tgt)/S.isf;if(corr>0){used=Math.min(iob,corr);adj=corr-used}else adj=corr}
-  const raw=Math.max(0,carb+adj),r=+S.round||0.5,dose=Math.round(raw/r)*r;
+  let raw=Math.max(0,carb+adj);const r=+S.round||0.5,mxd=+S.maxDose||60,capped=raw>mxd;if(capped)raw=mxd;const dose=Math.round(raw/r)*r;
   $('cOut').innerHTML=(r<1?dose.toFixed(r<0.5?1:1):dose.toFixed(0))+'<small>u</small>';$('cOut').dataset.v=dose;
   const u=S.unit==='mmol'?'mmol/L':'mg/dL';
   $('cBreak').innerHTML=[['Carb dose ('+carbs+' g ÷ '+S.icr+')',f1(carb)+' u'],['Correction'+(isNaN(bg)?' (enter glucose)':' ('+bg+' − '+S.tgt+') ÷ '+S.isf),(corr>=0?'+':'')+f1(corr)+' u'],['Active insulin subtracted','−'+f1(used)+' u'],['Total before rounding',f1(raw)+' u']].map(([a,b])=>`<tr><td>${esc(a)}</td><td class="num">${b}</td></tr>`).join('');
   const lo=S.unit==='mmol'?3.9:70;
-  $('cWarn').innerHTML=!isNaN(bg)&&bg<lo?`<span class="warn">Glucose is below ${lo} ${u}. Treat the low first — do not take rapid-acting insulin now.</span>`:iob>0.05?`You have ${f1(iob)} u rapid-acting still active.`:''}
+  $('cWarn').innerHTML=capped?`<span class="warn">Capped at your maximum calculated dose of ${mxd} u. Check your numbers.</span>`:!isNaN(bg)&&bg<lo?`<span class="warn">Glucose is below ${lo} ${u}. Treat the low first — do not take rapid-acting insulin now.</span>`:iob>0.05?`You have ${f1(iob)} u rapid-acting still active.`:''}
 function renderHist(){
   const list=[...doses].sort((a,b)=>b.t-a.t).slice(0,60);
   if(!list.length){$('hist').innerHTML='<li class="empty" style="display:block">Logged doses will appear here.</li>';return}
   let day='';$('hist').innerHTML=list.map(d=>{const i=byId[d.type]||{name:d.type,col:'#888'},rem=remaining(d,Date.now()),dd=new Date(d.t).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
     const hd=dd!==day?(day=dd,`<li style="display:block;border:0;padding:14px 0 2px" class="lbl">${esc(dd)}</li>`):'';
     return hd+`<li><span class="dot" style="background:${i.col}"></span><div><div><b>${esc(i.name)}</b> · ${tm(d.t)}</div><div class="meta">${rem>0.05?f1(rem)+' u still active':'Done'}${d.note?' · '+esc(d.note):''}</div></div><span class="u num">${esc(d.u)} u</span><button class="del" data-id="${esc(d.id)}" aria-label="Delete dose">×</button></li>`}).join('')}
-function renderSettings(){$('sIcr').value=S.icr;$('sIsf').value=S.isf;$('sTgt').value=S.tgt;$('sDia').value=S.dia;$('sUnit').value=S.unit;$('sRound').value=String(S.round);
+function renderSettings(){$('sIcr').value=S.icr;$('sIsf').value=S.isf;$('sTgt').value=S.tgt;$('sDia').value=S.dia;$('sMax').value=S.maxDose;$('sUnit').value=S.unit;$('sRound').value=String(S.round);
   document.querySelectorAll('.bgu').forEach(e=>e.textContent=S.unit==='mmol'?'mmol/L':'mg/dL');$('cBg').placeholder=S.unit==='mmol'?'e.g. 10':'e.g. 180'}
 function all(){renderChips();renderTop();renderHist()}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
@@ -259,7 +263,7 @@ $('undoBtn').addEventListener('click',async()=>{if(!lastDeleted)return;const d=l
 $('useCalc').addEventListener('click',()=>{const v=+$('cOut').dataset.v||0;if(!v){toast('Calculated dose is 0 u');return}
   if(byId[sel].kind!=='rapid'){sel=INS.find(i=>i.id===S.last&&i.kind==='rapid')?S.last:'humalog';renderChips()}
   $('lUnits').value=v;const c=$('cCarbs').value;if(c&&!$('lNote').value)$('lNote').value=c+' g carbs';show('log');$('lUnits').focus()});
-[['sIcr','icr'],['sIsf','isf'],['sTgt','tgt'],['sDia','dia']].forEach(([id,k])=>$(id).addEventListener('input',()=>{const v=parseFloat($(id).value);if(v>0){if(k==='dia'&&(v<3||v>8))return;S[k]=v;saveSettings();renderTop();renderHist()}}));
+[['sIcr','icr'],['sIsf','isf'],['sTgt','tgt'],['sDia','dia'],['sMax','maxDose']].forEach(([id,k])=>$(id).addEventListener('input',()=>{const v=parseFloat($(id).value);if(v>0){if(k==='dia'&&(v<3||v>8))return;if(k==='maxDose'&&v>200)return;S[k]=v;saveSettings();renderTop();renderHist()}}));
 $('sRound').addEventListener('change',()=>{S.round=parseFloat($('sRound').value);saveSettings();renderCalc()});
 $('sUnit').addEventListener('change',()=>{const to=$('sUnit').value;if(to===S.unit)return;const k=to==='mmol'?1/18:18,r=x=>to==='mmol'?Math.round(x*k*10)/10:Math.round(x*k);
   S.isf=r(S.isf);S.tgt=r(S.tgt);S.unit=to;$('cBg').value='';saveSettings();renderSettings();renderCalc()});
@@ -277,6 +281,7 @@ document.querySelector('.tabs').addEventListener('keydown',e=>{const i=TABS.inde
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 show(location.hash.slice(1));
+if(migratedLocal)saveSettings();
 renderSettings();all();setInterval(renderTop,60e3);
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 setInterval(renderHist,5*60e3);
@@ -297,12 +302,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderTop
     clearTimeout(tmo);$('sync').textContent='Synced to your account';
     if(first){first=false;
       const have=new Set(cloudDoses.map(x=>x.id)),local=doses.filter(x=>!have.has(x.id));
-      if(st)S={...DEF,...st};else saveSettings();
+      if(st)S={...DEF,...st};if(!st||migrate())saveSettings();
       doses=cloudDoses.concat(local);
       const old=Date.now()-90*864e5;for(const x of doses.filter(x=>x.t<old))await cloud(()=>col().doc(x.id).delete());
       doses=doses.filter(x=>x.t>=old);
       for(const x of local)await cloud(()=>col().doc(x.id).set(x));
-    }else{doses=cloudDoses;if(st)S={...DEF,...st}}
+    }else{doses=cloudDoses;if(st){S={...DEF,...st};if(migrate())saveSettings()}}
     sel=S.last&&byId[S.last]?S.last:sel;cache();renderSettings();all()},
   ()=>{clearTimeout(tmo);$('sync').textContent='Cloud sync off — saved on this device'})
 }catch(e){$('sync').textContent='Saved on this device'}})();
