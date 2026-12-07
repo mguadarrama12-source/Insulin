@@ -107,6 +107,10 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 @media(max-width:760px){.fastwrap{grid-template-columns:minmax(0,1fr)}.ring{max-width:260px}}
 @media(prefers-reduced-motion:reduce){#ringArc{transition:none}}
 .tabs button span{white-space:nowrap}
+
+.lowbox{scroll-margin-top:64px;margin-top:26px;padding:18px;border-radius:18px;background:light-dark(#fff4ec,#2a1a12);border:1px solid light-dark(#f3c9a8,#5a3a26)}
+.lowbox h2{margin-top:0}
+#goLow{background:light-dark(#fff4ec,#2a1a12);color:var(--ink);border:1px solid light-dark(#f3c9a8,#5a3a26)}
 </style>
 </head>
 <body>
@@ -130,6 +134,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
     <div class="fig" id="fig" aria-label="Active rapid-acting insulin over the next hours"><svg id="chart"></svg></div>
     </div>
     <div class="row" style="margin-top:6px"><button class="btn" data-go="log">Log a dose</button><button class="btn alt" data-go="calc">Calculate dose</button></div>
+    <button class="btn alt" id="goLow" style="margin-top:10px">Going low? Carbs to eat</button>
     <p class="note">This is a personal logging tool, not a medical device. Estimates can be wrong — always confirm doses against your meter, your care team's instructions and how you feel. Low or unsure? Treat the low and contact your care team; in an emergency call 911.</p>
   </section>
 
@@ -154,6 +159,18 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
       <table class="break"><tbody id="cBreak"></tbody></table>
       <div class="note" id="cSlot"></div><div class="note" id="cWarn"></div>
       <button class="btn" id="useCalc">Log this dose</button>
+      <div class="lowbox" id="lowBox">
+        <h2 id="hLow">Going low? Carbs to eat</h2>
+        <p class="note" style="margin-top:0">For when you took more insulin than you needed. Log the dose first so it counts as active insulin. Uses the blood glucose you entered above.</p>
+        <div class="row">
+          <div><label for="lowBg">Blood glucose (<span class="bgu">mg/dL</span>)</label><input id="lowBg" type="number" inputmode="decimal" placeholder="Same as above"></div>
+          <div><label for="lowEaten">Carbs already eaten, not yet absorbed (g)</label><input id="lowEaten" type="number" inputmode="decimal" placeholder="0"></div>
+        </div>
+        <div class="result"><span class="big num" id="lowOut">—</span><span class="lbl" id="lowLbl">fast-acting carbs</span></div>
+        <table class="break"><tbody id="lowBreak"></tbody></table>
+        <div class="note" id="lowEq"></div>
+        <div class="note" id="lowWarn"></div>
+      </div>
     </section>
 
   <section class="panel" id="p-fast" role="tabpanel" aria-labelledby="hFast">
@@ -204,7 +221,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
       <details style="margin-top:12px"><summary>How active insulin is worked out</summary>
         <p class="note">Rapid-acting doses use an exponential action curve (the model used by open-source pump loops): Humalog, Novolog, Admelog and Apidra peak around 75 min; Fiasp and Lyumjev around 55 min; all end at your rapid action time (yours: 4 hours). Basal insulins are tracked separately with a flat profile — Lantus/Basaglar 24 h, Levemir 20 h, Toujeo 36 h, Tresiba 42 h — and are not subtracted in the calculator, as is standard. The calculator subtracts rapid-acting insulin on board from the correction part only.</p>
       </details>
-      <p class="note">App version 5 · updated Dec 6, 2026</p>
+      <p class="note">App version 6 · updated Dec 6, 2026</p>
     </section>
 </div>
 <nav class="tabs" role="tablist" aria-label="Sections"><button role="tab" id="t-now" aria-controls="p-now" data-tab="now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C12 3 6 10 6 14a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg><span>Now</span></button><button role="tab" id="t-log" aria-controls="p-log" data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Log</span></button><button role="tab" id="t-calc" aria-controls="p-calc" data-tab="calc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h6M9 11h1M14 11h1M9 15h1M14 15h1M9 18h6"/></svg><span>Calc</span></button><button role="tab" id="t-fast" aria-controls="p-fast" data-tab="fast"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5l3 2M9 2h6M12 4a9 9 0 1 0 0.01 0z"/></svg><span>Fast</span></button><button role="tab" id="t-history" aria-controls="p-history" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"/></svg><span>History</span></button><button role="tab" id="t-prefs" aria-controls="p-prefs" data-tab="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg><span>Settings</span></button></nav>
@@ -309,7 +326,7 @@ function renderSched(force){const box=$('sched');if(!force&&box.contains(documen
   $('addSlot').hidden=S.sched.length>=8}
 function renderSettings(){renderSched();$('sDia').value=S.dia;$('sMax').value=S.maxDose;$('sUnit').value=S.unit;$('sRound').value=String(S.round);
   document.querySelectorAll('.bgu').forEach(e=>e.textContent=S.unit==='mmol'?'mmol/L':'mg/dL');$('cBg').placeholder=S.unit==='mmol'?'e.g. 10':'e.g. 180'}
-function all(){renderChips();renderTop();renderHist()}
+function all(){renderChips();renderTop();renderHist();if(typeof renderLow==='function')try{renderLow()}catch(e){}}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
 function nowLocal(){const d=new Date();d.setSeconds(0,0);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)}
 
@@ -326,7 +343,7 @@ $('logBtn').addEventListener('click',async()=>{
 $('hist').addEventListener('click',async e=>{const b=e.target.closest('.del');if(!b)return;const d=doses.find(x=>x.id===b.dataset.id);if(!d)return;
   doses=doses.filter(x=>x!==d);lastDeleted=d;$('undoBtn').hidden=false;cache();all();toast('Dose deleted');await cloud(()=>col().doc(d.id).delete())});
 $('undoBtn').addEventListener('click',async()=>{if(!lastDeleted)return;const d=lastDeleted;lastDeleted=null;$('undoBtn').hidden=true;doses.push(d);cache();all();await cloud(()=>col().doc(d.id).set(d))});
-['cBg','cCarbs'].forEach(id=>$(id).addEventListener('input',renderCalc));
+['cBg','cCarbs'].forEach(id=>$(id).addEventListener('input',()=>{renderCalc();renderLow()}));
 $('useCalc').addEventListener('click',()=>{const v=+$('cOut').dataset.v||0;if(!v){toast('Calculated dose is 0 u');return}
   if(byId[sel].kind!=='rapid'){sel=INS.find(i=>i.id===S.last&&i.kind==='rapid')?S.last:'humalog';renderChips()}
   $('lUnits').value=v;const c=$('cCarbs').value;if(c&&!$('lNote').value)$('lNote').value=c+' g carbs';show('log');$('lUnits').focus()});
@@ -393,6 +410,27 @@ $('fBtn').addEventListener('click',()=>{
 $('fHist').addEventListener('click',e=>{const b=e.target.closest('[data-fid]');if(!b)return;F.log=F.log.filter(x=>x.id!==b.dataset.fid);saveFast();renderFastHist()});
 renderGoals();renderTicks();renderFast();renderFastHist();
 setInterval(()=>{if($('p-fast').classList.contains('on')||!$('nowFast').hidden)renderFast()},1000);
+
+function renderLow(){
+  const bg=parseFloat($('lowBg').value||$('cBg').value),eaten=parseFloat($('lowEaten').value)||0,now=Date.now(),iob=total('rapid',now);
+  const c=cur(),icr=+c.icr,isf=+c.isf,tgt=+c.tgt,cf=isf/icr,mm=S.unit==='mmol',u=mm?'mmol/L':'mg/dL',lo=mm?3.9:70,fmt=x=>mm?(Math.round(x*10)/10).toFixed(1):Math.round(x);
+  $('lowBg').placeholder=$('cBg').value?'Same as above ('+$('cBg').value+')':(mm?'e.g. 6':'e.g. 110');
+  if(isNaN(bg)){$('lowOut').textContent='—';$('lowLbl').textContent='enter your blood glucose';$('lowBreak').innerHTML='';$('lowEq').textContent='';
+    $('lowWarn').innerHTML=iob>0.05?`You have ${f1(iob)} u rapid-acting insulin active. Enter your glucose to see if it will be covered.`:'';return}
+  const drop=iob*isf,pred=bg-drop+eaten*cf,need=Math.max(0,(tgt-pred)/cf);
+  let g=Math.ceil(need/5)*5;const isLow=bg<lo;if(isLow)g=Math.max(15,g);
+  $('lowOut').innerHTML=g?g+'<small>g</small>':'0<small>g</small>';
+  $('lowLbl').textContent=g?'fast-acting carbs to eat':'no extra carbs needed';
+  $('lowBreak').innerHTML=[['Active insulin',f1(iob)+' u'],['Expected drop (× '+isf+')','−'+fmt(drop)+' '+u],['Carbs already eaten ('+eaten+' g × '+(Math.round(cf*100)/100)+')','+'+fmt(eaten*cf)+' '+u],['Heading to about',(pred<(mm?2.2:40)?'below '+(mm?'2.2':'40'):fmt(pred))+' '+u],['Your target ('+fmtAt(c.at)+' settings)',fmt(tgt)+' '+u]].map(([a,b])=>`<tr><td>${esc(a)}</td><td class="num">${esc(b)}</td></tr>`).join('');
+  $('lowEq').textContent=g?`${g} g ≈ ${Math.round(g/4)} glucose tablets (4 g each), or about ${Math.round(g/15*4)} oz of juice or regular soda. 1 g of carbs raises you about ${Math.round(cf*10)/10} ${u}.`:'';
+  let w='';
+  if(isLow)w=`<span class="warn">You are low now (${fmt(bg)} ${u}). Eat 15 g of fast carbs right away and recheck in 15 minutes. Repeat until you are above ${lo} ${u}${g>15?', then eat the rest ('+(g-15)+' g) to cover your active insulin':''}.${g>=60?' This is a lot of insulin to cover: keep glucagon nearby and contact your care team. If you can\'t eat or feel confused, call 911.':''}</span>`;
+  else if(g>=60)w=`<span class="warn">That is a lot of carbs. Eat 15–20 g now, recheck every 15 minutes, keep glucagon nearby and contact your care team. If you can't eat or feel confused, call 911.</span>`;
+  else if(g)w='Eat it now, rather than waiting until you go low. Recheck in 15–30 minutes and again as the insulin wears off.';
+  else if(pred<tgt+(mm?1:20))w='You should stay close to target. Recheck in 30–60 minutes.';
+  $('lowWarn').innerHTML=w}
+['lowBg','lowEaten'].forEach(id=>$(id).addEventListener('input',renderLow));
+$('goLow').addEventListener('click',()=>{show('calc');$('lowBox').scrollIntoView({block:'start'});$('lowBg').focus()});
 
 const TABS=['now','log','calc','fast','history','prefs'];
 function show(k,focus){if(!TABS.includes(k))k='now';
